@@ -18,9 +18,6 @@ const _vA = /*@__PURE__*/ new Vector3();
 const _vB = /*@__PURE__*/ new Vector3();
 const _vC = /*@__PURE__*/ new Vector3();
 
-const _tempA = /*@__PURE__*/ new Vector3();
-const _morphA = /*@__PURE__*/ new Vector3();
-
 const _intersectionPoint = /*@__PURE__*/ new Vector3();
 const _intersectionPointWorld = /*@__PURE__*/ new Vector3();
 
@@ -185,41 +182,51 @@ class Mesh extends Object3D {
 	 */
 	getVertexPosition( index, target ) {
 
+		return this.getVertexAttribute( 'position', index, target );
+
+	}
+
+	/**
+	 * Returns the value of the given vertex attribute at the given index, with the
+	 * current morph target influences applied. Relative and absolute morph targets
+	 * are both supported. Skinning is not applied.
+	 *
+	 * @param {string} name - The attribute name, e.g. `normal`, `uv` or `color`.
+	 * @param {number} index - The vertex index.
+	 * @param {Vector2|Vector3|Vector4} target - The target object that is used to store the method's
+	 * result. It must have at least as many components as the attribute's item size.
+	 * @return {Vector2|Vector3|Vector4} The attribute value.
+	 */
+	getVertexAttribute( name, index, target ) {
+
 		const geometry = this.geometry;
-		const position = geometry.attributes.position;
-		const morphPosition = geometry.morphAttributes.position;
+		const attribute = geometry.attributes[ name ];
+		const morphAttributes = geometry.morphAttributes[ name ];
 		const morphTargetsRelative = geometry.morphTargetsRelative;
-
-		target.fromBufferAttribute( position, index );
-
 		const morphInfluences = this.morphTargetInfluences;
 
-		if ( morphPosition && morphInfluences ) {
+		for ( let c = 0, cl = attribute.itemSize; c < cl; c ++ ) {
 
-			_morphA.set( 0, 0, 0 );
+			const base = attribute.getComponent( index, c );
+			let value = base;
 
-			for ( let i = 0, il = morphPosition.length; i < il; i ++ ) {
+			if ( morphAttributes && morphInfluences ) {
 
-				const influence = morphInfluences[ i ];
-				const morphAttribute = morphPosition[ i ];
+				for ( let i = 0, il = morphAttributes.length; i < il; i ++ ) {
 
-				if ( influence === 0 ) continue;
+					const influence = morphInfluences[ i ];
 
-				_tempA.fromBufferAttribute( morphAttribute, index );
+					if ( influence === 0 ) continue;
 
-				if ( morphTargetsRelative ) {
+					const morph = morphAttributes[ i ].getComponent( index, c );
 
-					_morphA.addScaledVector( _tempA, influence );
-
-				} else {
-
-					_morphA.addScaledVector( _tempA.sub( target ), influence );
+					value += influence * ( morphTargetsRelative ? morph : morph - base );
 
 				}
 
 			}
 
-			target.add( _morphA );
+			target.setComponent( c, value );
 
 		}
 

@@ -6,6 +6,9 @@ import { BoxGeometry } from '../../../../src/geometries/BoxGeometry.js';
 import { MeshBasicMaterial } from '../../../../src/materials/MeshBasicMaterial.js';
 import { Vector2 } from '../../../../src/math/Vector2.js';
 import { Vector3 } from '../../../../src/math/Vector3.js';
+import { Vector4 } from '../../../../src/math/Vector4.js';
+import { BufferGeometry } from '../../../../src/core/BufferGeometry.js';
+import { Float32BufferAttribute } from '../../../../src/core/BufferAttribute.js';
 import { DoubleSide } from '../../../../src/constants.js';
 import { Material } from '../../../../src/materials/Material.js';
 
@@ -68,6 +71,76 @@ export default QUnit.module( 'Objects', () => {
 			mesh1.material = new Material();
 			const copy2 = mesh2.clone();
 			assert.strictEqual( mesh2.material, copy2.material );
+
+		} );
+
+		QUnit.test( 'getVertexAttribute', ( assert ) => {
+
+			const base = {
+				normal: [ 0, 0, 1, 0, 1, 0 ],
+				uv: [ 0, 0, 1, 1 ],
+				color: [ 1, 0, 0, 1, 0, 1, 0, 1 ]
+			};
+			const deltas = {
+				normal: [[ 1, 0, 0, 0, 0, 1 ], [ 0, 1, 0, 1, 0, 0 ]],
+				uv: [[ 0.5, 0, 0, 0.5 ], [ 0, 1, 1, 0 ]],
+				color: [[ 0, 1, 0, 0, 0, 0, 1, 0 ], [ 0, 0, 0, - 1, 0, 0, 0, - 1 ]]
+			};
+			const itemSizes = { normal: 3, uv: 2, color: 4 };
+
+			const createMesh = ( relative ) => {
+
+				const geometry = new BufferGeometry();
+				geometry.setAttribute( 'position', new Float32BufferAttribute( [ 0, 0, 0, 1, 0, 0 ], 3 ) );
+				geometry.morphTargetsRelative = relative;
+
+				for ( const name in base ) {
+
+					const size = itemSizes[ name ];
+					geometry.setAttribute( name, new Float32BufferAttribute( base[ name ], size ) );
+					geometry.morphAttributes[ name ] = deltas[ name ].map( ( delta ) => {
+
+						return new Float32BufferAttribute( relative ? delta : delta.map( ( v, i ) => v + base[ name ][ i ] ), size );
+
+					} );
+
+				}
+
+				geometry.morphAttributes.position = [ new Float32BufferAttribute( relative ? [ 0, 1, 0, 0, 1, 0 ] : [ 0, 1, 0, 1, 1, 0 ], 3 ) ];
+
+				const mesh = new Mesh( geometry );
+				mesh.updateMorphTargets();
+				mesh.morphTargetInfluences[ 0 ] = 0.5;
+				mesh.morphTargetInfluences[ 1 ] = 0.25;
+				return mesh;
+
+			};
+
+			for ( const relative of [ true, false ] ) {
+
+				const mode = relative ? 'relative' : 'absolute';
+				const mesh = createMesh( relative );
+
+				let result = mesh.getVertexAttribute( 'normal', 1, new Vector3() );
+				assert.deepEqual( result.toArray(), [ 0.25, 1, 0.5 ], 'normal, ' + mode );
+
+				result = mesh.getVertexAttribute( 'uv', 1, new Vector2() );
+				assert.deepEqual( result.toArray(), [ 1.25, 1.25 ], 'uv, ' + mode );
+
+				result = mesh.getVertexAttribute( 'color', 1, new Vector4() );
+				assert.deepEqual( result.toArray(), [ 0, 1, 0.5, 0.75 ], 'color, ' + mode );
+
+				const position = mesh.getVertexAttribute( 'position', 1, new Vector3() );
+				assert.deepEqual( position.toArray(), mesh.getVertexPosition( 1, new Vector3() ).toArray(), 'position matches getVertexPosition, ' + mode );
+
+				mesh.morphTargetInfluences.fill( 0 );
+				result = mesh.getVertexAttribute( 'normal', 1, new Vector3() );
+				assert.deepEqual( result.toArray(), [ 0, 1, 0 ], 'zero influences return the base value, ' + mode );
+
+			}
+
+			const plain = new Mesh( createMesh( true ).geometry );
+			assert.deepEqual( plain.getVertexAttribute( 'normal', 1, new Vector3() ).toArray(), [ 0, 1, 0 ], 'no morphTargetInfluences' );
 
 		} );
 
