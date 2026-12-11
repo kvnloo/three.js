@@ -1,4 +1,4 @@
-import { arrayMin, arrayMax, getTypedArray } from '../../../src/utils.js';
+import { arrayMin, arrayMax, getTypedArray, yieldToMain } from '../../../src/utils.js';
 
 QUnit.module( 'utils', () => {
 
@@ -38,6 +38,52 @@ QUnit.module( 'utils', () => {
 		assert.ok( getTypedArray( 'Uint32Array', new ArrayBuffer() ) instanceof Uint32Array, 'Uint32Array' );
 		assert.ok( getTypedArray( 'Float32Array', new ArrayBuffer() ) instanceof Float32Array, 'Float32Array' );
 		assert.ok( getTypedArray( 'Float64Array', new ArrayBuffer() ) instanceof Float64Array, 'Float64Array' );
+
+	} );
+
+	QUnit.test( 'yieldToMain', async ( assert ) => {
+
+		const scheduler = Object.getOwnPropertyDescriptor( self, 'scheduler' );
+		const raf = Object.getOwnPropertyDescriptor( self, 'requestAnimationFrame' );
+
+		try {
+
+			// no scheduler.yield() and no requestAnimationFrame(), e.g. a worker or Node.js
+
+			Object.defineProperty( self, 'scheduler', { value: undefined, configurable: true, writable: true } );
+			Object.defineProperty( self, 'requestAnimationFrame', { value: undefined, configurable: true, writable: true } );
+
+			await yieldToMain();
+
+			assert.ok( true, 'Resolves without scheduler.yield() and requestAnimationFrame()' );
+
+			// requestAnimationFrame() never fires, e.g. a hidden tab
+
+			Object.defineProperty( self, 'requestAnimationFrame', { value: () => {}, configurable: true, writable: true } );
+
+			await yieldToMain();
+
+			assert.ok( true, 'Does not wait for requestAnimationFrame()' );
+
+			// scheduler.yield() is preferred when available
+
+			let calls = 0;
+			Object.defineProperty( self, 'scheduler', { value: { yield: () => {
+
+				calls ++; return Promise.resolve();
+
+			} }, configurable: true, writable: true } );
+
+			await yieldToMain();
+
+			assert.equal( calls, 1, 'Uses scheduler.yield() when available' );
+
+		} finally {
+
+			if ( scheduler ) Object.defineProperty( self, 'scheduler', scheduler ); else delete self.scheduler;
+			if ( raf ) Object.defineProperty( self, 'requestAnimationFrame', raf ); else delete self.requestAnimationFrame;
+
+		}
 
 	} );
 

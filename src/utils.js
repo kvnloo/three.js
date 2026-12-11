@@ -411,7 +411,8 @@ function warnOnce( ...params ) {
 
 /**
  * Yields execution to the main thread to allow rendering and other tasks.
- * Uses scheduler.yield() when available (Chrome 115+), falls back to requestAnimationFrame.
+ * Uses scheduler.yield() when available (Chrome 115+), falls back to a macrotask via setTimeout().
+ * The fallback does not wait for a frame, so it also works in workers, hidden tabs and Node.js.
  *
  * @return {Promise<void>}
  */
@@ -423,11 +424,7 @@ function yieldToMain() {
 
 	}
 
-	return new Promise( resolve => {
-
-		requestAnimationFrame( resolve );
-
-	} );
+	return new Promise( resolve => setTimeout( resolve, 0 ) );
 
 }
 
