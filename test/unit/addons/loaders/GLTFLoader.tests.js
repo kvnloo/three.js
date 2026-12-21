@@ -1,3 +1,4 @@
+import { Cache } from '../../../../src/loaders/Cache.js';
 import { GLTFLoader } from '../../../../examples/jsm/loaders/GLTFLoader.js';
 import { GLTFGaussianSplatLoaderExtension } from '../../../../examples/jsm/loaders/GLTFGaussianSplatLoaderExtension.js';
 import { makeClipAdditive } from '../../../../src/animation/AnimationUtils.js';
@@ -140,6 +141,84 @@ export default QUnit.module( 'Addons', () => {
 	QUnit.module( 'Loaders', () => {
 
 		QUnit.module( 'GLTFLoader', () => {
+
+			QUnit.test( 'load resolves external buffers relative to a redirect', async ( assert ) => {
+
+				const entry = new URL( '/gltf-redirect-test/entry/model.gltf', location.href ).href;
+				const destination = new URL( '/gltf-redirect-test/asset/model.gltf', location.href ).href;
+				const resourcePath = new URL( '/gltf-redirect-test/override/', location.href ).href;
+				const bufferURL = new URL( 'mesh.bin', destination ).href;
+				const buffer = new Float32Array( [ 1, 2, 3 ] );
+				const model = JSON.stringify( {
+					asset: { version: '2.0' },
+					buffers: [ { uri: 'mesh.bin', byteLength: buffer.byteLength } ],
+					bufferViews: [ { buffer: 0, byteLength: buffer.byteLength } ],
+					accessors: [ { bufferView: 0, componentType: FLOAT, count: 1, type: 'VEC3', min: [ 1, 2, 3 ], max: [ 1, 2, 3 ] } ],
+					meshes: [ { primitives: [ { attributes: { POSITION: 0 }, mode: 0 } ] } ],
+					nodes: [ { mesh: 0 } ],
+					scenes: [ { nodes: [ 0 ] } ]
+				} );
+				const fetch = globalThis.fetch;
+				const cacheEnabled = Cache.enabled;
+				let requests = 0;
+
+				globalThis.fetch = ( request ) => {
+
+					if ( request.url === entry ) {
+
+						requests ++;
+						const response = new Response( model );
+						Object.defineProperties( response, {
+							url: { value: destination },
+							redirected: { value: true }
+						} );
+						return Promise.resolve( response );
+
+					}
+
+					if ( request.url === bufferURL || request.url === resourcePath + 'mesh.bin' ) {
+
+						return Promise.resolve( new Response( buffer ) );
+
+					}
+
+					if ( request.url === new URL( 'mesh.bin', entry ).href ) {
+
+						return Promise.resolve( new Response( null, { status: 404 } ) );
+
+					}
+
+					return fetch( request );
+
+				};
+
+				Cache.enabled = true;
+
+				try {
+
+					const loader = new GLTFLoader();
+					const results = await Promise.all( [ loader.loadAsync( entry ), loader.loadAsync( entry ) ] );
+					results.push( await loader.loadAsync( entry ) );
+					for ( const { scene } of results ) {
+
+						assert.deepEqual( Array.from( scene.children[ 0 ].geometry.attributes.position.array ), [ 1, 2, 3 ] );
+
+					}
+
+					assert.strictEqual( requests, 1, 'the in-flight and cached loads reuse the response' );
+
+					const { scene } = await loader.setResourcePath( resourcePath ).loadAsync( entry );
+					assert.strictEqual( scene.children[ 0 ].geometry.attributes.position.count, 1, 'an explicit resource path still works' );
+
+				} finally {
+
+					globalThis.fetch = fetch;
+					Cache.enabled = cacheEnabled;
+					for ( const url of [ entry, bufferURL, resourcePath + 'mesh.bin' ] ) Cache.remove( `file:${url}` );
+
+				}
+
+			} );
 
 			QUnit.test( 'child credentials', async ( assert ) => {
 

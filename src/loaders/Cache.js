@@ -1,3 +1,5 @@
+const metadata = new Map();
+
 /**
  * @class
  * @classdesc A simple caching system, used internally by {@link FileLoader}, {@link ImageLoader}
@@ -34,8 +36,9 @@ const Cache = {
 	 * @static
 	 * @param {string} key - The key to reference the cached file.
 	 * @param {Object} file -  The file to be cached.
+	 * @param {Object} [fileMetadata] - Optional metadata associated with the file.
 	 */
-	add: function ( key, file ) {
+	add: function ( key, file, fileMetadata ) {
 
 		if ( this.enabled === false ) return;
 
@@ -44,6 +47,8 @@ const Cache = {
 		// log( 'Cache', 'Adding key:', key );
 
 		this.files[ key ] = file;
+		if ( fileMetadata === undefined ) metadata.delete( key );
+		else metadata.set( key, fileMetadata );
 
 	},
 
@@ -67,6 +72,21 @@ const Cache = {
 	},
 
 	/**
+	 * Gets the metadata associated with the given key.
+	 *
+	 * @static
+	 * @param {string} key - The key to reference the cached file.
+	 * @return {Object|undefined} The cached metadata, if available.
+	 */
+	getMetadata: function ( key ) {
+
+		if ( this.enabled === false ) return;
+
+		return metadata.get( key );
+
+	},
+
+	/**
 	 * Removes the cached file associated with the given key.
 	 *
 	 * @static
@@ -75,6 +95,7 @@ const Cache = {
 	remove: function ( key ) {
 
 		delete this.files[ key ];
+		metadata.delete( key );
 
 	},
 
@@ -86,6 +107,7 @@ const Cache = {
 	clear: function () {
 
 		this.files = {};
+		metadata.clear();
 
 	}
 

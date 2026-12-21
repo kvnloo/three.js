@@ -68,7 +68,8 @@ class FileLoader extends Loader {
 	}
 
 	/**
-	 * Starts loading from the given URL and pass the loaded response to the `onLoad()` callback.
+	 * Starts loading from the given URL and passes the loaded response to the `onLoad()` callback.
+	 * If the request was redirected, the final URL is passed as the second callback argument.
 	 *
 	 * @param {string} url - The path/URL of the file to be loaded. This can also be a data URI.
 	 * @param {function(any)} onLoad - Executed when the loading process has been finished.
@@ -87,11 +88,13 @@ class FileLoader extends Loader {
 
 		if ( cached !== undefined ) {
 
+			const redirectedURL = Cache.getMetadata( `file:${url}` )?.redirectedURL;
+
 			this.manager.itemStart( url );
 
 			setTimeout( () => {
 
-				if ( onLoad ) onLoad( cached );
+				if ( onLoad ) onLoad( cached, redirectedURL );
 
 				this.manager.itemEnd( url );
 
@@ -137,6 +140,7 @@ class FileLoader extends Loader {
 
 		// record states ( avoid data race )
 		const mimeType = this.mimeType;
+		let redirectedURL;
 		const responseType = this.responseType;
 
 		// start the fetch
@@ -144,6 +148,8 @@ class FileLoader extends Loader {
 			.then( response => {
 
 				if ( response.status === 200 || response.status === 0 ) {
+
+					if ( response.redirected ) redirectedURL = response.url;
 
 					// Some browsers return HTTP Status 0 when using non-http protocol
 					// e.g. 'file://' or 'data://'. Handle as success.
@@ -274,7 +280,7 @@ class FileLoader extends Loader {
 
 				// Add to cache only on HTTP success, so that we do not cache
 				// error response bodies as proper responses to requests.
-				Cache.add( `file:${url}`, data );
+				Cache.add( `file:${url}`, data, redirectedURL ? { redirectedURL } : undefined );
 
 				const callbacks = loading[ url ];
 				delete loading[ url ];
@@ -282,7 +288,7 @@ class FileLoader extends Loader {
 				for ( let i = 0, il = callbacks.length; i < il; i ++ ) {
 
 					const callback = callbacks[ i ];
-					if ( callback.onLoad ) callback.onLoad( data );
+					if ( callback.onLoad ) callback.onLoad( data, redirectedURL );
 
 				}
 

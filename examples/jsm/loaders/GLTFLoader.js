@@ -274,8 +274,9 @@ class GLTFLoader extends Loader {
 		const scope = this;
 
 		let resourcePath;
+		const hasResourcePath = this.resourcePath !== '';
 
-		if ( this.resourcePath !== '' ) {
+		if ( hasResourcePath ) {
 
 			resourcePath = this.resourcePath;
 
@@ -326,11 +327,12 @@ class GLTFLoader extends Loader {
 		loader.setRequestHeader( this.requestHeader );
 		loader.setWithCredentials( this.withCredentials );
 
-		loader.load( url, function ( data ) {
+		loader.load( url, function ( data, redirectedURL ) {
 
 			try {
 
-				scope.parse( data, resourcePath, function ( gltf ) {
+				const base = redirectedURL && ! hasResourcePath ? new URL( '.', redirectedURL ).href : resourcePath;
+				scope.parse( data, base, function ( gltf ) {
 
 					onLoad( gltf );
 
