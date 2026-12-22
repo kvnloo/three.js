@@ -646,11 +646,11 @@ class RenderObject {
 
 		}
 
-		this.attributes = attributes;
+		this.attributes = attributes.slice(); // exact size, push() over-allocates
 		this.attributesId = attributesId;
 		this.vertexBuffers = Array.from( vertexBuffers.values() );
 
-		return attributes;
+		return this.attributes;
 
 	}
 
@@ -760,17 +760,16 @@ class RenderObject {
 
 		const { geometry } = this;
 
-		let cacheKey = '';
+		const cacheKey = [];
 
 		for ( const name of Object.keys( geometry.attributes ).sort() ) {
 
 			const attribute = geometry.attributes[ name ];
 
-			cacheKey += name + ',';
-			cacheKey += attribute.array.constructor.name + ',';
+			cacheKey.push( name, attribute.array.constructor.name );
 
-			if ( attribute.itemSize ) cacheKey += attribute.itemSize + ',';
-			if ( attribute.normalized ) cacheKey += 'n,';
+			if ( attribute.itemSize ) cacheKey.push( attribute.itemSize );
+			if ( attribute.normalized ) cacheKey.push( 'n' );
 
 		}
 
@@ -782,19 +781,20 @@ class RenderObject {
 
 			const targets = geometry.morphAttributes[ name ];
 
-			cacheKey += 'morph-' + name + ',';
+			cacheKey.push( 'morph-' + name );
 
 			for ( let i = 0, l = targets.length; i < l; i ++ ) {
 
 				const attribute = targets[ i ];
 
-				cacheKey += attribute.id + ',';
+				cacheKey.push( attribute.id );
 
 			}
 
 		}
 
-		return cacheKey;
+		// join() returns a flat string, this key is retained per render object
+		return cacheKey.join();
 
 	}
 

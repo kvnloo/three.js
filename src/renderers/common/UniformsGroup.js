@@ -69,18 +69,18 @@ class UniformsGroup extends UniformBuffer {
 		 * A cache for the uniform update ranges.
 		 *
 		 * @private
-		 * @type {Map<number, {start: number, count: number}>}
+		 * @type {Map<number, {start: number, count: number, cycle: number}>}
 		 */
 		this._updateRangeCache = new Map();
 
 		/**
-		 * Uniform indices whose range has already been pushed into `updateRanges`
-		 * during the current update cycle. Reset on `clearUpdateRanges()`.
+		 * The current update cycle, advanced by `clearUpdateRanges()`. A cached range
+		 * stamped with this value is already in `updateRanges`.
 		 *
 		 * @private
-		 * @type {Set<number>}
+		 * @type {number}
 		 */
-		this._addedIndices = new Set();
+		this._updateCycle = 0;
 
 	}
 
@@ -93,21 +93,21 @@ class UniformsGroup extends UniformBuffer {
 
 		const index = uniform.index;
 
-		if ( this._addedIndices.has( index ) ) return;
-
 		let range = this._updateRangeCache.get( index );
 
 		if ( range === undefined ) {
 
-			range = { start: 0, count: 0 };
+			range = { start: 0, count: 0, cycle: - 1 };
 			this._updateRangeCache.set( index, range );
 
 		}
 
+		if ( range.cycle === this._updateCycle ) return;
+
 		range.start = uniform.offset;
 		range.count = uniform.itemSize;
 
-		this._addedIndices.add( index );
+		range.cycle = this._updateCycle;
 		this.updateRanges.push( range );
 
 	}
@@ -117,7 +117,7 @@ class UniformsGroup extends UniformBuffer {
 	 */
 	clearUpdateRanges() {
 
-		this._addedIndices.clear();
+		this._updateCycle ++;
 
 		super.clearUpdateRanges();
 
@@ -295,7 +295,6 @@ class UniformsGroup extends UniformBuffer {
 		clone._uint32View = null;
 		clone._updateRanges = [];
 		clone._updateRangeCache = new Map();
-		clone._addedIndices = new Set();
 
 		return clone;
 

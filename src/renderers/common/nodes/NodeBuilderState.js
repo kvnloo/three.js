@@ -128,32 +128,17 @@ class NodeBuilderState {
 	 */
 	createBindings( bindings, renderContext ) {
 
-		const bindGroups = [];
+		// map() allocates exact-size arrays, these are retained per render object
 
-		for ( const instanceGroup of this.bindings ) {
+		return this.bindings.map( ( instanceGroup ) => {
 
 			const shared = instanceGroup.bindings[ 0 ].groupNode.shared; // All bindings in the group must have the same groupNode.
 
-			if ( shared !== true ) {
+			if ( shared === true ) return bindings.getSharedBindGroup( instanceGroup, renderContext );
 
-				const bindingsGroup = new BindGroup( instanceGroup.name, [] );
-				bindGroups.push( bindingsGroup );
+			return new BindGroup( instanceGroup.name, instanceGroup.bindings.map( ( instanceBinding ) => instanceBinding.clone() ) );
 
-				for ( const instanceBinding of instanceGroup.bindings ) {
-
-					bindingsGroup.bindings.push( instanceBinding.clone() );
-
-				}
-
-			} else {
-
-				bindGroups.push( bindings.getSharedBindGroup( instanceGroup, renderContext ) );
-
-			}
-
-		}
-
-		return bindGroups;
+		} );
 
 	}
 
