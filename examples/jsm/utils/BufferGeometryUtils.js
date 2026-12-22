@@ -290,8 +290,19 @@ function mergeGeometries( geometries, useGroups = false ) {
 
 	if ( isIndexed ) {
 
+		let indexCount = 0;
+
+		for ( let i = 0; i < geometries.length; ++ i ) {
+
+			indexCount += geometries[ i ].index.count;
+
+		}
+
+		const mergedIndex = new Uint32Array( indexCount );
+
 		let indexOffset = 0;
-		const mergedIndex = [];
+		let maxIndex = 0;
+		let k = 0;
 
 		for ( let i = 0; i < geometries.length; ++ i ) {
 
@@ -299,7 +310,11 @@ function mergeGeometries( geometries, useGroups = false ) {
 
 			for ( let j = 0; j < index.count; ++ j ) {
 
-				mergedIndex.push( index.getX( j ) + indexOffset );
+				const value = index.getX( j ) + indexOffset;
+
+				if ( value > maxIndex ) maxIndex = value;
+
+				mergedIndex[ k ++ ] = value;
 
 			}
 
@@ -307,7 +322,9 @@ function mergeGeometries( geometries, useGroups = false ) {
 
 		}
 
-		mergedGeometry.setIndex( mergedIndex );
+		const IndexAttribute = maxIndex >= 65535 ? Uint32BufferAttribute : Uint16BufferAttribute;
+
+		mergedGeometry.setIndex( new IndexAttribute( mergedIndex, 1 ) );
 
 	}
 
