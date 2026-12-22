@@ -364,16 +364,40 @@ class HDRLoader extends DataTextureLoader {
 
 		};
 
+		// A half float channel depends only on its mantissa byte and the exponent byte,
+		// so compute each of the 256 x 256 combinations once.
+
+		let halfTable;
+
+		const createHalfTable = function () {
+
+			const table = new Uint16Array( 65536 );
+
+			for ( let e = 0; e < 256; e ++ ) {
+
+				const scale = Math.pow( 2.0, e - 128.0 ) / 255.0;
+
+				for ( let value = 0; value < 256; value ++ ) {
+
+					// clamping to 65504, the maximum representable value in float16
+					table[ ( e << 8 ) | value ] = DataUtils.toHalfFloat( Math.min( value * scale, 65504 ) );
+
+				}
+
+			}
+
+			return table;
+
+		};
+
 		const RGBEByteToRGBHalf = function ( sourceArray, sourceOffset, destArray, destOffset ) {
 
-			const e = sourceArray[ sourceOffset + 3 ];
-			const scale = Math.pow( 2.0, e - 128.0 ) / 255.0;
+			const e = sourceArray[ sourceOffset + 3 ] << 8;
 
-			// clamping to 65504, the maximum representable value in float16
-			destArray[ destOffset + 0 ] = DataUtils.toHalfFloat( Math.min( sourceArray[ sourceOffset + 0 ] * scale, 65504 ) );
-			destArray[ destOffset + 1 ] = DataUtils.toHalfFloat( Math.min( sourceArray[ sourceOffset + 1 ] * scale, 65504 ) );
-			destArray[ destOffset + 2 ] = DataUtils.toHalfFloat( Math.min( sourceArray[ sourceOffset + 2 ] * scale, 65504 ) );
-			destArray[ destOffset + 3 ] = DataUtils.toHalfFloat( 1 );
+			destArray[ destOffset + 0 ] = halfTable[ e | sourceArray[ sourceOffset + 0 ] ];
+			destArray[ destOffset + 1 ] = halfTable[ e | sourceArray[ sourceOffset + 1 ] ];
+			destArray[ destOffset + 2 ] = halfTable[ e | sourceArray[ sourceOffset + 2 ] ];
+			destArray[ destOffset + 3 ] = 15360; // 1.0
 
 		};
 
@@ -410,6 +434,8 @@ class HDRLoader extends DataTextureLoader {
 
 				numElements = image_rgba_data.length / 4;
 				const halfArray = new Uint16Array( numElements * 4 );
+
+				halfTable = createHalfTable();
 
 				for ( let j = 0; j < numElements; j ++ ) {
 
