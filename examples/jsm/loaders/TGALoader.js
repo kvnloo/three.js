@@ -144,11 +144,17 @@ class TGALoader extends DataTextureLoader {
 
 						}
 
-						// copy pixel array
+						// copy pixel array: set() writes the last and first pixel (and throws on
+						// overrunning data), then the bytes in between repeat the previous pixel
 
-						for ( i = 0; i < count; ++ i ) {
+						const end = shift + pixel_size * count;
 
-							pixel_data.set( pixels, shift + i * pixel_size );
+						pixel_data.set( pixels, end - pixel_size );
+						pixel_data.set( pixels, shift );
+
+						for ( i = shift + pixel_size; i < end - pixel_size; ++ i ) {
+
+							pixel_data[ i ] = pixel_data[ i - pixel_size ];
 
 						}
 
