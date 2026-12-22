@@ -484,9 +484,21 @@ function checkIntersection( object, material, raycaster, ray, pA, pB, pC, point 
 
 function checkGeometryIntersection( object, material, raycaster, ray, uv, uv1, normal, a, b, c ) {
 
-	object.getVertexAttribute( 'position', a, _vA );
-	object.getVertexAttribute( 'position', b, _vB );
-	object.getVertexAttribute( 'position', c, _vC );
+	if ( object.isSkinnedMesh === true || object.morphTargetInfluences !== undefined ) {
+
+		object.getVertexAttribute( 'position', a, _vA );
+		object.getVertexAttribute( 'position', b, _vB );
+		object.getVertexAttribute( 'position', c, _vC );
+
+	} else {
+
+		const position = object.geometry.attributes.position;
+
+		_vA.fromBufferAttribute( position, a );
+		_vB.fromBufferAttribute( position, b );
+		_vC.fromBufferAttribute( position, c );
+
+	}
 
 	const intersection = checkIntersection( object, material, raycaster, ray, _vA, _vB, _vC, _intersectionPoint );
 
