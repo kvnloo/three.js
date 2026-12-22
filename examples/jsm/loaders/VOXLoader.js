@@ -641,6 +641,7 @@ function buildMesh( chunk ) {
 	// Process each of the 6 face directions
 	// dims: the 3 axis sizes, d: which axis is normal to the face
 	const dims = [ sx, sy, sz ];
+	const strides = [ 1, sx, sx * sy ];
 
 	for ( let d = 0; d < 3; d ++ ) {
 
@@ -651,10 +652,7 @@ function buildMesh( chunk ) {
 		const dimsU = dims[ u ];
 		const dimsV = dims[ v ];
 
-		const q = [ 0, 0, 0 ];
 		const mask = new Int16Array( dimsU * dimsV );
-
-		q[ d ] = 1;
 
 		// Sweep through slices
 		for ( let slice = 0; slice <= dimsD; slice ++ ) {
@@ -666,16 +664,11 @@ function buildMesh( chunk ) {
 
 				for ( let uu = 0; uu < dimsU; uu ++ ) {
 
-					const pos = [ 0, 0, 0 ];
-					pos[ d ] = slice;
-					pos[ u ] = uu;
-					pos[ v ] = vv;
-
-					const x0 = pos[ 0 ], y0 = pos[ 1 ], z0 = pos[ 2 ];
+					const i = slice * strides[ d ] + uu * strides[ u ] + vv * strides[ v ];
 
 					// Get voxel behind and in front of this face
-					const behind = ( slice > 0 ) ? volume[ ( x0 - q[ 0 ] ) + ( y0 - q[ 1 ] ) * sx + ( z0 - q[ 2 ] ) * sx * sy ] : 0;
-					const infront = ( slice < dimsD ) ? volume[ x0 + y0 * sx + z0 * sx * sy ] : 0;
+					const behind = ( slice > 0 ) ? volume[ i - strides[ d ] ] : 0;
+					const infront = ( slice < dimsD ) ? volume[ i ] : 0;
 
 					// Face exists if exactly one side is solid
 					if ( behind > 0 && infront === 0 ) {
