@@ -498,13 +498,11 @@ class Volume {
 
 		for ( i = 0; i < datasize; i ++ ) {
 
-			if ( ! isNaN( this.data[ i ] ) ) {
+			// NaN fails both comparisons, so it is skipped
 
-				const value = this.data[ i ];
-				min = Math.min( min, value );
-				max = Math.max( max, value );
-
-			}
+			const value = this.data[ i ];
+			if ( value < min ) min = value;
+			if ( value > max ) max = value;
 
 		}
 
