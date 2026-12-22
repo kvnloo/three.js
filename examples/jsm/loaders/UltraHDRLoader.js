@@ -707,35 +707,49 @@ class UltraHDRLoader extends Loader {
 					? new Uint16Array( dataLength ).fill( 15360 )
 					: new Float32Array( dataLength ).fill( 1.0 );
 
-				for ( let i = 0; i < dataLength; i += 4 ) {
+				// An output channel depends only on its SDR and gainmap bytes, so compute
+				// each of the 256 x 256 combinations once.
 
-					for ( let c = 0; c < 3; c ++ ) {
+				const lut = isHalfFloat ? new Uint16Array( 65536 ) : new Float32Array( 65536 );
 
-						const idx = i + c;
-						const sdrValue = sdrData[ idx ];
-						const gainmapValue = gainmapData[ idx ] * 0.00392156862745098; // 1/255
+				for ( let gainmapByte = 0; gainmapByte < 256; gainmapByte ++ ) {
 
-						const logRecovery = useGammaOne
-							? gainmapValue
-							: Math.pow( gainmapValue, invGamma );
+					const gainmapValue = gainmapByte * 0.00392156862745098; // 1/255
 
-						const logBoost = gainMapMin + ( gainMapMax - gainMapMin ) * logRecovery;
+					const logRecovery = useGammaOne
+						? gainmapValue
+						: Math.pow( gainmapValue, invGamma );
 
-						const hdrValue =
-							( sdrValue + offsetSDR ) *
-								( logBoost * weightFactor === 0.0
-									? 1.0
-									: Math.pow( 2, logBoost * weightFactor ) ) -
-							offsetHDR;
+					const logBoost = gainMapMin + ( gainMapMax - gainMapMin ) * logRecovery;
+
+					const boost = logBoost * weightFactor === 0.0
+						? 1.0
+						: Math.pow( 2, logBoost * weightFactor );
+
+					for ( let sdrValue = 0; sdrValue < 256; sdrValue ++ ) {
+
+						const hdrValue = ( sdrValue + offsetSDR ) * boost - offsetHDR;
 
 						const linearHDRValue = Math.min(
 							Math.max( srgbToLinear( hdrValue ), 0 ),
 							65504
 						);
 
-						hdrBuffer[ idx ] = isHalfFloat
+						lut[ ( sdrValue << 8 ) | gainmapByte ] = isHalfFloat
 							? toHalfFloat( linearHDRValue )
 							: linearHDRValue;
+
+					}
+
+				}
+
+				for ( let i = 0; i < dataLength; i += 4 ) {
+
+					for ( let c = 0; c < 3; c ++ ) {
+
+						const idx = i + c;
+
+						hdrBuffer[ idx ] = lut[ ( sdrData[ idx ] << 8 ) | gainmapData[ idx ] ];
 
 					}
 
